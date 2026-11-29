@@ -72,7 +72,7 @@ export async function generateMetadata(
   // Confirmed 404 product: never emit a valid canonical or indexable metadata for missing SKUs
   if (product === null) {
     return {
-      title: "Product Not Found | Discount Quality Products",
+      title: "Product Not Found",
       robots: {
         index: false,
         follow: false,
@@ -101,7 +101,7 @@ export async function generateMetadata(
     DEFAULT_OG_IMAGE;
 
   return {
-    title: `${decodedName} | Discount Quality Products`,
+    title: decodedName,
     description,
     alternates: {
       canonical: absoluteUrl,

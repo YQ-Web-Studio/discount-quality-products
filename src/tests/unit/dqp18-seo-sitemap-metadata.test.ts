@@ -229,7 +229,7 @@ describe('DQP-18: Full-Catalogue Sitemap, Subcategory Canonicals & Product Metad
       const sampleSub = firstParentWithSub.subcategories[0];
 
       const subMeta = await generateCategoryMetadata({ params: Promise.resolve({ slug: sampleSub.slug }) });
-      expect(subMeta.title).toBe(`${sampleSub.label} | Discount Quality Products`);
+      expect(subMeta.title).toBe(sampleSub.label);
       expect(subMeta.alternates?.canonical).toBe(
         `https://www.discountproducts.co.uk/categories/${sampleSub.slug}`
       );
@@ -238,7 +238,7 @@ describe('DQP-18: Full-Catalogue Sitemap, Subcategory Canonicals & Product Metad
       const unknownMeta = await generateCategoryMetadata({
         params: Promise.resolve({ slug: 'vintage-brass-fittings' }),
       });
-      expect(unknownMeta.title).toBe('Vintage Brass Fittings | Discount Quality Products');
+      expect(unknownMeta.title).toBe('Vintage Brass Fittings');
       expect(unknownMeta.alternates?.canonical).toBe(
         'https://www.discountproducts.co.uk/categories/vintage-brass-fittings'
       );
@@ -250,9 +250,11 @@ describe('DQP-18: Full-Catalogue Sitemap, Subcategory Canonicals & Product Metad
       const { stripHtmlToExcerpt } = await import('@/lib/seo-metadata');
 
       const messyHtml =
-        '<style>.ebay{color:red}</style><script>alert(1)</script><p>Pack of 4x <strong>28W GU10</strong> Halogen Bulbs &amp; Fittings &mdash; warm white 2700K dimmable spotlights ideal for kitchens, hallways, and commercial track lighting installations across the UK.</p>';
+        '[/n]img{max-width:100%}[/n]<style>.ebay{color:red}</style><script>alert(1)</script><p>Pack of 4x <strong>28W GU10</strong> Halogen Bulbs &amp; Fittings &mdash; warm white 2700K dimmable spotlights ideal for kitchens, hallways, and commercial track lighting installations across the UK.</p>';
 
       const excerpt = stripHtmlToExcerpt(messyHtml, 120);
+      expect(excerpt).not.toContain('[/n]');
+      expect(excerpt).not.toContain('max-width');
       expect(excerpt).not.toContain('.ebay');
       expect(excerpt).not.toContain('alert(1)');
       expect(excerpt).not.toContain('<p>');
@@ -280,7 +282,7 @@ describe('DQP-18: Full-Catalogue Sitemap, Subcategory Canonicals & Product Metad
       });
 
       const expected = 'Manufacturer’s replacement lamp ’certified’ for UK fittings at £4.99—free delivery.';
-      expect(meta.title).toBe('Manufacturer’s Replacement Lamp | Discount Quality Products');
+      expect(meta.title).toBe('Manufacturer’s Replacement Lamp');
       expect(meta.description).toBe(expected);
       expect(meta.openGraph?.description).toBe(expected);
       expect(meta.twitter?.description).toBe(expected);
@@ -326,7 +328,7 @@ describe('DQP-18: Full-Catalogue Sitemap, Subcategory Canonicals & Product Metad
         searchParams: Promise.resolve({}),
       });
 
-      expect(meta.title).toBe('2x 28W GU10 LED Bulb & Holder | Discount Quality Products');
+      expect(meta.title).toBe('2x 28W GU10 LED Bulb & Holder');
       expect(meta.description).toContain('Energy-saving 28W equivalent GU10');
       expect(meta.alternates?.canonical).toBe(
         'https://www.discountproducts.co.uk/products/2x-28w-gu10-led-bulb'
@@ -357,7 +359,7 @@ describe('DQP-18: Full-Catalogue Sitemap, Subcategory Canonicals & Product Metad
         searchParams: Promise.resolve({}),
       });
 
-      expect(meta.title).toBe('2025 King Charles III 50p Coin | Discount Quality Products');
+      expect(meta.title).toBe('2025 King Charles III 50p Coin');
       expect(meta.description).toContain('Buy 2025 King Charles III 50p Coin from Discount Quality Products.');
       expect(meta.openGraph?.images).toEqual([
         { url: '/images/og-image.png', alt: '2025 King Charles III 50p Coin' },
@@ -372,7 +374,7 @@ describe('DQP-18: Full-Catalogue Sitemap, Subcategory Canonicals & Product Metad
         searchParams: Promise.resolve({}),
       });
 
-      expect(meta.title).toBe('Product Not Found | Discount Quality Products');
+      expect(meta.title).toBe('Product Not Found');
       expect(meta.alternates).toBeUndefined();
       expect(meta.openGraph).toBeUndefined();
       expect(meta.robots).toEqual({ index: false, follow: false });
@@ -386,7 +388,7 @@ describe('DQP-18: Full-Catalogue Sitemap, Subcategory Canonicals & Product Metad
         searchParams: Promise.resolve({}),
       });
 
-      expect(meta.title).toBe('Brass Lamp Holder | Discount Quality Products');
+      expect(meta.title).toBe('Brass Lamp Holder');
       expect(meta.alternates?.canonical).toBe(
         'https://www.discountproducts.co.uk/products/brass-lamp-holder'
       );

@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 
   return {
-    title: `${name} | Discount Quality Products`,
+    title: name,
     description: `Browse ${name} — professional grade hardware, collectibles, and more at Discount Quality Products.`,
     alternates: {
       canonical: `https://www.discountproducts.co.uk/categories/${slug}`,
