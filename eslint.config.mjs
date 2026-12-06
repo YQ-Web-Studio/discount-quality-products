@@ -21,6 +21,7 @@ const eslintConfig = defineConfig([
     "tools/**",
     "scratch/**",
     "wordpress/**",
+    ".agents/**",
   ]),
 ]);
 
