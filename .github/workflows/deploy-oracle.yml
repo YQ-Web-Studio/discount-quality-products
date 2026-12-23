@@ -1,0 +1,81 @@
+name: Deploy DQP to Oracle Cloud
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-oracle
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    name: Build Standalone & Deploy via PM2
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js standalone bundle
+        env:
+          NEXT_PUBLIC_WORDPRESS_API_URL: ${{ secrets.NEXT_PUBLIC_WORDPRESS_API_URL }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_PAYPAL_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_PAYPAL_CLIENT_ID }}
+          NEXT_PUBLIC_PAYPAL_DEBUG: ${{ secrets.NEXT_PUBLIC_PAYPAL_DEBUG || '0' }}
+          NEXT_PUBLIC_GA_ID: ${{ secrets.NEXT_PUBLIC_GA_ID }}
+        run: npm run build
+
+      - name: Assemble standalone artifact
+        run: |
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
+          cp ecosystem.config.js .next/standalone/ecosystem.config.js
+
+      - name: Deploy to Oracle Cloud VM
+        env:
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST || '193.123.187.241' }}
+          SERVER_USER: ${{ secrets.SERVER_USER || 'ubuntu' }}
+          REMOTE_DIR: /home/ubuntu/dqp
+        run: |
+          if [ -z "$SERVER_SSH_KEY" ]; then
+            echo "::error::SERVER_SSH_KEY secret is not configured."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          echo "$SERVER_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" "mkdir -p $REMOTE_DIR"
+          rsync -az --delete \
+            --exclude='.env.production' \
+            --exclude='.env*' \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
+            .next/standalone/ "$SERVER_USER@$SERVER_HOST:$REMOTE_DIR/"
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" "
+            cd $REMOTE_DIR &&
+            pm2 startOrReload ecosystem.config.js --update-env &&
+            pm2 save &&
+            pm2 status
+          "
+
+      - name: Health check
+        run: |
+          sleep 4
+          curl -fsS -I -H "Host: discountproducts.co.uk" http://${{ secrets.SERVER_HOST || '193.123.187.241' }} | head -n 5

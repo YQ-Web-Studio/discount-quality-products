@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Standalone output for lightweight Oracle Cloud VM hosting (PM2 / Node 22)
+  output: 'standalone',
+
   // ── Concurrency Throttling ─────────────────────────────────────────
   // Tells Next.js to compile pages sequentially.
   // This prevents triggering Bluehost's concurrent rate-limiting firewalls.
