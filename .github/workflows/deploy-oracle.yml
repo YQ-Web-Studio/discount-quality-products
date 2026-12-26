@@ -62,20 +62,54 @@ jobs:
           mkdir -p ~/.ssh
           echo "$SERVER_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" "mkdir -p $REMOTE_DIR"
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no"
+          PM2_PATH='export PATH="$HOME/.nvm/versions/node/v20.19.5/bin:$HOME/.nvm/versions/node/v22.24.0/bin:$PATH"'
+
+          # 1. Stop old Next.js process BEFORE rsync so it cannot write stale ISR HTML into the new build
+          ssh $SSH_OPTS "$SERVER_USER@$SERVER_HOST" "
+            $PM2_PATH
+            mkdir -p $REMOTE_DIR
+            pm2 stop dqp 2>/dev/null || true
+          "
+
+          # 2. Sync fresh standalone bundle (cleanly replacing old .next/static & ISR cache)
           rsync -az --delete \
             --exclude='.env.production' \
             --exclude='.env*' \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
+            -e "ssh $SSH_OPTS" \
             .next/standalone/ "$SERVER_USER@$SERVER_HOST:$REMOTE_DIR/"
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" "
-            cd $REMOTE_DIR &&
-            pm2 startOrReload ecosystem.config.js --update-env &&
-            pm2 save &&
+
+          # 3. Start/restart PM2 with explicit nvm PATH
+          ssh $SSH_OPTS "$SERVER_USER@$SERVER_HOST" "
+            $PM2_PATH
+            cd $REMOTE_DIR
+            pm2 startOrRestart ecosystem.config.js --update-env
+            pm2 save
             pm2 status
           "
 
-      - name: Health check
+      - name: Health check (HTML + every CSS chunk)
+        env:
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST || '193.123.187.241' }}
+          SERVER_USER: ${{ secrets.SERVER_USER || 'ubuntu' }}
         run: |
           sleep 4
-          curl -fsS -I -H "Host: discountproducts.co.uk" http://${{ secrets.SERVER_HOST || '193.123.187.241' }} | head -n 5
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no"
+          ssh $SSH_OPTS "$SERVER_USER@$SERVER_HOST" '
+            set -e
+            HTML=$(curl -fsS http://127.0.0.1:3001/)
+            CSS_URLS=$(printf "%s" "$HTML" | grep -oE "/_next/static/[^\"'\'' ]+\.css" | sort -u)
+            if [ -z "$CSS_URLS" ]; then
+              echo "ERROR: No CSS links found in homepage HTML!"
+              exit 1
+            fi
+            for url in $CSS_URLS; do
+              code=$(curl -sS -o /dev/null -w "%{http_code}" "http://127.0.0.1:3001${url}")
+              echo "CSS $url -> HTTP $code"
+              if [ "$code" != "200" ]; then
+                echo "ERROR: Stylesheet $url returned HTTP $code!"
+                exit 1
+              fi
+            done
+          '
